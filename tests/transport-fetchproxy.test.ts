@@ -49,15 +49,21 @@ describe('JobberFetchproxyTransport — bridge declaration', () => {
     return seen;
   }
 
-  it('declares the fleet-shared concentrator port, not a unique one', () => {
+  it('declares no port by default, so the bridge applies FETCHPROXY_WS_PORT ?? 37149', () => {
     // A "unique" port is the classic mistake: the extension dials 37149 and
-    // a server elsewhere would never be found.
+    // a server elsewhere would never be found. Passing 37149 literally is the
+    // subtler one: it silently overrides the fleet-wide FETCHPROXY_WS_PORT.
     //
-    // Cleared explicitly: the default comes from `readPortEnv('JOBBER_WS_PORT', …)`,
+    // Cleared explicitly: the override comes from `readPortEnv('JOBBER_WS_PORT')`,
     // so a developer with that set in their shell would see this pass or fail
     // on their environment rather than on the code.
     vi.stubEnv('JOBBER_WS_PORT', '');
-    expect(declaredOpts()['port']).toBe(37_149);
+    expect(declaredOpts()).not.toHaveProperty('port');
+  });
+
+  it('honours JOBBER_WS_PORT when set', () => {
+    vi.stubEnv('JOBBER_WS_PORT', '41001');
+    expect(declaredOpts()['port']).toBe(41_001);
   });
 
   it('honours an explicit port over the default', () => {

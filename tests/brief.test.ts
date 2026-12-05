@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { BRIEF_MAX } from '@chrischall/mcp-utils';
 import {
   appointmentLine,
-  BRIEF_MAX,
   inRange,
   invoiceDue,
   invoiceLine,

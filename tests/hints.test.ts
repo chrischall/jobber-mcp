@@ -59,6 +59,19 @@ function text(result: CallToolResult): string {
   return (result.content as { type: string; text: string }[]).map((c) => c.text).join('\n');
 }
 
+/**
+ * A brief answer's lines. Every brief answers inside the untrusted-data
+ * envelope as `data: string[]`, markers and note first — the shape the
+ * mcp-host gateway reads.
+ */
+function briefData(result: CallToolResult): string[] {
+  const raw = text(result);
+  expect(raw.startsWith('{"untrusted_content":true,"note":')).toBe(true);
+  const envelope = JSON.parse(raw) as { untrusted_content: boolean; note: string; data: string[] };
+  expect(envelope.note).toContain('written by the service provider');
+  return envelope.data;
+}
+
 const EXPECTED_INTENT: Record<string, string> = {
   jobber_list_appointments: 'whats-on',
   jobber_list_invoices: 'whats-due',
@@ -176,7 +189,9 @@ describe('hub labels as the subject enum', () => {
 describe("view: 'brief'", () => {
   it('visits: one line per visit, title — ISO date — status', async () => {
     const { h } = await harness(TWO_HUBS, { appointments: APPOINTMENTS_HTML });
-    const lines = text(await h.callTool('jobber_list_appointments', { view: 'brief' })).split('\n');
+    // Visit locations are provider-written too, so the visit brief is fenced
+    // like the invoice brief (it answered as bare text before mcp-utils 3.13).
+    const lines = briefData(await h.callTool('jobber_list_appointments', { view: 'brief' }));
     await h.close();
     expect(lines).toEqual([
       'Visit 9:00am at 123 Elm St — 2026-06-28 — upcoming',
@@ -190,28 +205,23 @@ describe("view: 'brief'", () => {
 
   it('visits: start/end keep the visits dated inside the inclusive range, in both views', async () => {
     const { h } = await harness(TWO_HUBS, { appointments: APPOINTMENTS_HTML });
-    const brief = text(
+    const brief = briefData(
       await h.callTool('jobber_list_appointments', { view: 'brief', start: '2026-06-28', end: '2026-06-28' }),
     );
     const full = JSON.parse(
       text(await h.callTool('jobber_list_appointments', { start: '2026-01-01', end: '2026-04-01' })),
     ) as { count: number };
     await h.close();
-    expect(brief).toBe('Visit 9:00am at 123 Elm St — 2026-06-28 — upcoming');
+    expect(brief).toEqual(['Visit 9:00am at 123 Elm St — 2026-06-28 — upcoming']);
     expect(full.count).toBe(1);
   });
 
   it('invoices: one line per open invoice with its due date and section', async () => {
     const { h } = await harness(TWO_HUBS, { invoices: INVOICES_HTML });
-    const raw = text(await h.callTool('jobber_list_invoices', { view: 'brief', hub: 'Pest' }));
-    await h.close();
     // Invoice titles are provider-written, so the lines answer inside the
     // untrusted-data envelope as `data: string[]` — marker and note first.
-    expect(raw.startsWith('{"untrusted_content":true,"note":')).toBe(true);
-    const envelope = JSON.parse(raw) as { untrusted_content: boolean; note: string; data: string[] };
-    expect(envelope.untrusted_content).toBe(true);
-    expect(envelope.note).toContain('written by the service provider');
-    const lines = envelope.data;
+    const lines = briefData(await h.callTool('jobber_list_invoices', { view: 'brief', hub: 'Pest' }));
+    await h.close();
     expect(lines).toEqual(['#14992 Quarterly Service — 2026-01-01 — overdue']);
     for (const line of lines) {
       expect(line.length).toBeLessThanOrEqual(120);
@@ -221,13 +231,12 @@ describe("view: 'brief'", () => {
 
   it('answers the single note line "-- none" when there is nothing to list', async () => {
     const { h } = await harness();
-    const visits = text(await h.callTool('jobber_list_appointments', { view: 'brief' }));
-    const invoices = text(await h.callTool('jobber_list_invoices', { view: 'brief' }));
+    const visits = briefData(await h.callTool('jobber_list_appointments', { view: 'brief' }));
+    const invoices = briefData(await h.callTool('jobber_list_invoices', { view: 'brief' }));
     await h.close();
-    expect(visits).toBe('-- none');
-    // The invoice brief always answers in the envelope, so the note rides in its data.
-    expect(invoices.startsWith('{"untrusted_content":true,"note":')).toBe(true);
-    expect((JSON.parse(invoices) as { data: string[] }).data).toEqual(['-- none']);
+    // The brief always answers in the envelope, so the note rides in its data.
+    expect(visits).toEqual(['-- none']);
+    expect(invoices).toEqual(['-- none']);
   });
 
 });
