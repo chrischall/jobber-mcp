@@ -1,22 +1,20 @@
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
-import { existsSync, readFileSync } from 'node:fs';
+import { checkPackaging, checkReleaseFiles } from '@chrischall/mcp-utils/test';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const plugin = JSON.parse(
-  readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8'),
-) as Record<string, unknown>;
+const root = join(import.meta.dirname, '..');
 
-describe('Claude Code plugin manifest', () => {
-  // Claude Code reads the MCP config from `mcpServers`; an `mcp` key is
-  // silently ignored and only "works" while the path is the default.
-  it('declares its MCP config under mcpServers, not mcp', () => {
-    expect(plugin).not.toHaveProperty('mcp');
-    expect(typeof plugin['mcpServers']).toBe('string');
+describe('packaging', () => {
+  // package.json files/bin/publishConfig, plugin.json `mcpServers` (Claude Code
+  // ignores an `mcp` key) pointing at a real file, .mcp.json launching via npx,
+  // the server.json 100-char description and schema, and the manifest schema.
+  it('passes the fleet publish-time checks', () => {
+    expect(checkPackaging({ root })).toEqual([]);
   });
 
-  it('points mcpServers at a file that exists', () => {
-    expect(existsSync(join(root, plugin['mcpServers'] as string))).toBe(true);
+  // release-please rewrites these through `extra-files`; a manifest missing
+  // from that list drifts silently until a release PR fails CI.
+  it('registers every version-bearing file with release-please, all in sync', () => {
+    expect(checkReleaseFiles({ root, versionFiles: ['src/version.ts'] })).toEqual([]);
   });
 });

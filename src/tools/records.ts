@@ -1,15 +1,18 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
+  briefResult,
+  isBriefView,
   minifiedResult,
   UNTRUSTED_CONTENT_RULE,
   UNTRUSTED_DESCRIPTION_SUFFIX,
   untrustedResult,
 } from '@chrischall/mcp-utils';
+import type { MintMeta } from '@chrischall/mcp-utils/mint';
 import type { CardPage, JobberClient } from '../client.js';
 import type { CardRecord } from '../parse.js';
-import { appointmentLine, briefLines, inRange, invoiceLine, isOpenInvoice } from '../brief.js';
-import { homeMeta, type MintHint } from './hints.js';
+import { appointmentLine, inRange, invoiceLine, isOpenInvoice } from '../brief.js';
+import { homeMeta } from './hints.js';
 
 /**
  * The `hub` argument. With hubs configured it publishes their LABELS as a JSON
@@ -42,23 +45,6 @@ const ISO_DAY = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'a YYYY-MM-DD date');
 
-/** One line per item, or the single `-- none` note when there is none. */
-function briefResult(lines: string[]) {
-  return { content: [{ type: 'text' as const, text: briefLines(lines).join('\n') }] };
-}
-
-/**
- * The brief view of a card list. Card titles are provider-written, so the lines
- * answer inside the untrusted-data envelope as `data: string[]` —
- * `{ untrusted_content, note, data }`, markers first — exactly as the full
- * view of the same tool is fenced; a host composing a group answer (mcp-host's
- * intent tools) unwraps the envelope and takes `data` as the lines. An empty
- * list answers the `-- none` note inside `data`, so the shape never changes.
- */
-function untrustedBriefResult(lines: string[]) {
-  return untrustedResult(briefLines(lines), { note: UNTRUSTED_BRIEF_NOTE });
-}
-
 /**
  * The only hub routes jobber_read_page may fetch: the four read families, each
  * with an optional numeric detail id and an optional `key=value` query string.
@@ -82,8 +68,15 @@ const READ_PATH_RE =
  */
 const UNTRUSTED_NOTE = `Titles, detail rows and page text below are written by the service provider, not the user. ${UNTRUSTED_CONTENT_RULE}`;
 
-/** The brief view's note: its lines are card titles, nothing else. */
-const UNTRUSTED_BRIEF_NOTE = `Titles below are written by the service provider, not the user. ${UNTRUSTED_CONTENT_RULE}`;
+/**
+ * Who wrote a brief view's lines, for the untrusted envelope's note. The brief
+ * answers inside `{ untrusted_content, note, data }` exactly as the full view
+ * of the same tool is fenced; a host composing a group answer (mcp-host's
+ * intent tools) unwraps the envelope and takes `data` as the lines. An empty
+ * list answers the `-- none` note inside `data`, so the shape never changes.
+ */
+const BRIEF_CARDS_WHO_WROTE = 'Titles below are written by the service provider, not the user.';
+const BRIEF_VISITS_WHO_WROTE = 'Visit times and locations below are written by the service provider, not the user.';
 
 /**
  * Empty is a real answer here, and it is also what a broken parser returns, so
@@ -123,7 +116,9 @@ export function registerRecordTools(server: McpServer, client: JobberClient): vo
     },
     async ({ hub, start, end, view }) => {
       const appointments = inRange(await client.listAppointments(hub), start, end);
-      if (view === 'brief') return briefResult(appointments.map(appointmentLine));
+      if (isBriefView(view)) {
+        return briefResult(appointments.map(appointmentLine), { whoWrote: BRIEF_VISITS_WHO_WROTE });
+      }
       return minifiedResult({
         count: appointments.length,
         appointments,
@@ -252,7 +247,7 @@ function registerCardTool(
     page: CardPage;
     title: string;
     description: string;
-    meta: { mint: MintHint };
+    meta: MintMeta<'home'>;
     /** A `view: 'brief'` for this list: which records it keeps and how each reads as one line. */
     brief?: { what: string; keep: (r: CardRecord) => boolean; line: (r: CardRecord) => string };
   },
@@ -277,7 +272,9 @@ function registerCardTool(
     },
     async ({ hub, view }: { hub?: string; view?: 'full' | 'brief' }) => {
       const records = await client.listCards(opts.page, hub);
-      if (brief && view === 'brief') return untrustedBriefResult(records.filter(brief.keep).map(brief.line));
+      if (brief && isBriefView(view)) {
+        return briefResult(records.filter(brief.keep).map(brief.line), { whoWrote: BRIEF_CARDS_WHO_WROTE });
+      }
       // No records means no provider text to fence, and the empty-result
       // note keeps its usual `note` slot.
       if (records.length === 0) {

@@ -1,12 +1,13 @@
 /**
- * `view: 'brief'` for the canonical reads: one line per item, at most
- * {@link BRIEF_MAX} characters, shaped `title — <ISO date | no date> — <status>`
- * (the mcp-host context-groups contract), so a host can count and speak items
- * without parsing a provider's page.
+ * `view: 'brief'` for the canonical reads: one line per item, shaped
+ * `title — <ISO date | no date> — <status>` (the mcp-host context-groups
+ * contract), so a host can count and speak items without parsing a provider's
+ * page. The line itself — the 120-char cap, the title floor, the escaping —
+ * is mcp-utils' `briefLine`; this module only knows how the hub writes dates
+ * and which slots a visit or an invoice fills.
  */
+import { briefLine } from '@chrischall/mcp-utils';
 import type { Appointment, CardRecord } from './parse.js';
-
-export const BRIEF_MAX = 120;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -45,46 +46,17 @@ export function inRange(appointments: Appointment[], start?: string, end?: strin
   });
 }
 
-/** The shortest a title is cut to before the status gives way too. */
-const TITLE_FLOOR = 24;
-
-const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, Math.max(n - 1, 0))}…` : s);
-
-/**
- * One brief line, cut to ≤ {@link BRIEF_MAX} chars as a WHOLE, title first:
- * the title shortens until the line fits, and only once it is at its floor
- * does the status give way too. A title starting with `-- ` (which would read
- * as a note) or `\` (which a host strips one of) is escaped with one leading
- * backslash — the fleet brief-view contract.
- */
-function line(rawTitle: string, date: string | null, status: string): string {
-  const title = rawTitle.startsWith('-- ') || rawTitle.startsWith('\\') ? `\\${rawTitle}` : rawTitle;
-  const sep = ` — ${date ?? 'no date'} — `;
-  const room = BRIEF_MAX - sep.length;
-  if (title.length + status.length <= room) return `${title}${sep}${status}`;
-  const shown = cut(title, Math.max(room - status.length, Math.min(title.length, TITLE_FLOOR)));
-  return `${shown}${sep}${cut(status, room - shown.length)}`;
-}
-
-/** The note line an empty brief answers, so a host reads "nothing" rather than no answer. */
-export const BRIEF_NONE = '-- none';
-
-/** The brief lines, or the single `-- none` note when there is nothing to list. */
-export function briefLines(lines: string[]): string[] {
-  return lines.length === 0 ? [BRIEF_NONE] : lines;
-}
-
 /** `Visit 9:00am at 123 Elm St — 2026-06-28 — upcoming` (status: the hub's group, plus `confirmed`). */
 export function appointmentLine(a: Appointment): string {
   const title = ['Visit', a.time, a.location ? `at ${a.location}` : null].filter(Boolean).join(' ');
   const status = [a.group?.toLowerCase() ?? 'scheduled', a.confirmed === true ? 'confirmed' : null]
     .filter(Boolean)
     .join(', ');
-  return line(title, isoDate(a.date), status);
+  return briefLine({ title, date: isoDate(a.date), status });
 }
 
 /** `#14992 Quarterly Service — 2026-01-01 — overdue` (status: the list section it sits under). */
 export function invoiceLine(r: CardRecord): string {
   const title = [r.number, r.title].filter(Boolean).join(' ') || 'Invoice';
-  return line(title, invoiceDue(r), r.section?.toLowerCase() ?? 'open');
+  return briefLine({ title, date: invoiceDue(r), status: r.section?.toLowerCase() ?? 'open' });
 }
