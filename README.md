@@ -42,10 +42,10 @@ Read-only, and not by omission — see [Why there are no writes](#why-there-are-
 
 - [Claude Desktop](https://claude.ai/download) or [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
 - [Node.js](https://nodejs.org) 22 or later
-- The **ContextMint Bridge** browser extension — in the Chrome Web Store, and
-  for Safari in the App Store; a build from its
+- The **ContextMint Bridge** browser extension — its Chrome Web Store and
+  Safari App Store listings aren't public yet, so install a build from its
   [releases page](https://github.com/nullnet-app/contextmint-bridge/releases)
-  loaded unpacked is the fallback — with Site access allowing `getjobber.com`,
+  (loaded unpacked in Chrome) — with Site access allowing `getjobber.com`,
   and a signed-in Client Hub tab. ContextMint Bridge is the fetchproxy browser
   extension under its new name, from the same maintainer — fetchproxy's own
   [README](https://github.com/chrischall/fetchproxy#extension) points to it. Its
