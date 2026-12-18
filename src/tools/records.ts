@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
   briefResult,
+  briefWindowParams,
   isBriefView,
   minifiedResult,
   UNTRUSTED_CONTENT_RULE,
@@ -11,7 +12,7 @@ import {
 import type { MintMeta } from '@chrischall/mcp-utils/mint';
 import type { CardPage, JobberClient } from '../client.js';
 import type { CardRecord } from '../parse.js';
-import { appointmentLine, inRange, invoiceLine, isOpenInvoice } from '../brief.js';
+import { appointmentLine, dueInRange, inRange, invoiceLine, isOpenInvoice } from '../brief.js';
 import { homeMeta } from './hints.js';
 
 /**
@@ -134,6 +135,7 @@ export function registerRecordTools(server: McpServer, client: JobberClient): vo
     meta: homeMeta('whats-due', {
       canonical: true,
       subject: 'hub',
+      when: { start: 'start', end: 'end' },
       aliases: ['bill', 'invoice', 'owe', 'payment due', 'balance'],
     }),
     brief: {
@@ -142,7 +144,7 @@ export function registerRecordTools(server: McpServer, client: JobberClient): vo
       line: invoiceLine,
     },
     description:
-      "Invoices a provider has sent through Jobber. Each carries its number, subject, the list section it sits under (`Paid`, `Overdue`, …) and the provider's own metadata rows verbatim in `details` — amounts and dates live there, kept raw because which rows appear depends on invoice state. Read-only; this cannot pay anything.",
+      "Invoices a provider has sent through Jobber. Each carries its number, subject, the list section it sits under (`Paid`, `Overdue`, …) and the provider's own metadata rows verbatim in `details` — amounts and dates live there, kept raw because which rows appear depends on invoice state. `start`/`end` keep only invoices due in that inclusive range; what they leave out that is still owed from earlier, or has no due date, is counted in a note (`left_out` in the full view). Read-only; this cannot pay anything.",
   });
 
   registerCardTool(server, client, hubArg, {
@@ -248,7 +250,10 @@ function registerCardTool(
     title: string;
     description: string;
     meta: MintMeta<'home'>;
-    /** A `view: 'brief'` for this list: which records it keeps and how each reads as one line. */
+    /**
+     * A `view: 'brief'` and a due-date range for this list: which records the
+     * brief keeps and how each reads as one line.
+     */
     brief?: { what: string; keep: (r: CardRecord) => boolean; line: (r: CardRecord) => string };
   },
 ): void {
@@ -265,15 +270,16 @@ function registerCardTool(
         openWorldHint: true,
       },
       _meta: opts.meta,
-      // `view` only where there is a brief to serve; the rest keep `{ hub }`.
-      inputSchema: z.object({ hub: hubArg, view: viewArg(brief?.what ?? '') }).pick(
-        brief ? { hub: true, view: true } : { hub: true },
+      // The range and `view` only where there is a brief to serve; the rest keep `{ hub }`.
+      inputSchema: z.object({ hub: hubArg, ...briefWindowParams(), view: viewArg(brief?.what ?? '') }).pick(
+        brief ? { hub: true, start: true, end: true, view: true } : { hub: true },
       ),
     },
-    async ({ hub, view }: { hub?: string; view?: 'full' | 'brief' }) => {
+    async ({ hub, start, end, view }: { hub?: string; start?: string; end?: string; view?: 'full' | 'brief' }) => {
       const records = await client.listCards(opts.page, hub);
       if (brief && isBriefView(view)) {
-        return briefResult(records.filter(brief.keep).map(brief.line), { whoWrote: BRIEF_CARDS_WHO_WROTE });
+        const due = dueInRange(records.filter(brief.keep), start, end);
+        return briefResult(due.records.map(brief.line), { whoWrote: BRIEF_CARDS_WHO_WROTE, header: due.leftOut });
       }
       // No records means no provider text to fence, and the empty-result
       // note keeps its usual `note` slot.
@@ -283,6 +289,13 @@ function registerCardTool(
           [opts.page]: records,
           note: emptyNote(opts.page.replace('_', ' ')),
         });
+      }
+      if (start !== undefined || end !== undefined) {
+        const due = dueInRange(records, start, end);
+        return untrustedResult(
+          { count: due.records.length, [opts.page]: due.records, left_out: due.leftOut },
+          { note: UNTRUSTED_NOTE },
+        );
       }
       return untrustedResult({ count: records.length, [opts.page]: records }, { note: UNTRUSTED_NOTE });
     },

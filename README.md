@@ -101,12 +101,16 @@ appear as **Client Hub ID**, **Client Hub label** and **Several Client Hubs
 | Tool | Returns |
 | --- | --- |
 | `jobber_list_appointments` | Visits, grouped Today / Upcoming / Past; optional `start`/`end` date range and `view: brief` |
-| `jobber_list_invoices` | Invoices with number, subject and section (`Paid`, `Overdue`, …); `view: brief` lists the ones still owed |
+| `jobber_list_invoices` | Invoices with number, subject and section (`Paid`, `Overdue`, …); optional `start`/`end` due-date range; `view: brief` lists the ones still owed |
 | `jobber_list_quotes` | Quotes with their approval section |
 | `jobber_list_work_requests` | Requests you raised |
 | `jobber_read_page` | Readable text of an appointments, invoices, quotes or work-requests page, including detail pages |
 | `jobber_list_hubs` | Configured hubs (labels only — never the ids) |
 | `jobber_healthcheck` | Which layer is broken: bridge, config, or hub |
+
+With a range, `jobber_list_invoices` lists only invoices due in it and counts
+what that hides: invoices still owed from before the range, and any with no due
+date. Dates are `YYYY-MM-DD` and both ends are included.
 
 `jobber_list_*` keeps each record's metadata rows raw in `details` rather than
 forcing a schema. Which rows a card shows depends on its state — an unpaid
