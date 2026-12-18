@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/chrischall/jobber-mcp/compare/v1.1.1...v1.2.0) (2026-12-18)
+
+
+### Features
+
+* **invoices:** list invoices due in a date range ([#131](https://github.com/chrischall/jobber-mcp/issues/131)) ([522f65f](https://github.com/chrischall/jobber-mcp/commit/522f65ff3a148d8ea4b979ec195eb4c998b07665))
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#125](https://github.com/chrischall/jobber-mcp/issues/125)) ([48645d4](https://github.com/chrischall/jobber-mcp/commit/48645d42f4c12e9d0de613472b5c4ba14e7c221d))
+* **deps:** bump @chrischall/mcp-utils ([#116](https://github.com/chrischall/jobber-mcp/issues/116)) ([3d391b7](https://github.com/chrischall/jobber-mcp/commit/3d391b74da06f4e380f245ebbefc98b769129967))
+* **deps:** bump @chrischall/mcp-utils ([#120](https://github.com/chrischall/jobber-mcp/issues/120)) ([5735f60](https://github.com/chrischall/jobber-mcp/commit/5735f603d33423a9a60a970effa337c6e01e2492))
+* **deps:** bump mcp-utils to 3.13.1 and address 3.13 kit review follow-ups ([#127](https://github.com/chrischall/jobber-mcp/issues/127)) ([b779931](https://github.com/chrischall/jobber-mcp/commit/b77993178ac2774871893dc64a2e1afc9c7dd540))
+* **deps:** bump the production-dependencies group across 1 directory with 3 updates ([#130](https://github.com/chrischall/jobber-mcp/issues/130)) ([963b4a8](https://github.com/chrischall/jobber-mcp/commit/963b4a8f52d87500b1ec4ed96d467cb4915d84a8))
+* **deps:** bump the production-dependencies group with 2 updates ([#118](https://github.com/chrischall/jobber-mcp/issues/118)) ([e5e41b3](https://github.com/chrischall/jobber-mcp/commit/e5e41b363921955ba72f01c93fb93f0211afa778))
+* **deps:** bump the security group across 1 directory with 2 updates ([#124](https://github.com/chrischall/jobber-mcp/issues/124)) ([f1309cd](https://github.com/chrischall/jobber-mcp/commit/f1309cdb9ed2e06584282d550c35f123cd82e595))
+
 ## [1.1.1](https://github.com/chrischall/jobber-mcp/compare/v1.1.0...v1.1.1) (2026-11-04)
 
 
