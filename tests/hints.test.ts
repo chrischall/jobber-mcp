@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createTestHarness,
+  expectCanonicalReadContract,
   expectMintHintContract,
   listRegisteredTools,
   mintHintReport,
@@ -14,7 +15,7 @@ import { HubRegistry } from '../src/hubs.js';
 import { registerRecordTools } from '../src/tools/records.js';
 import { registerHealthcheckTools } from '../src/tools/healthcheck.js';
 import type { JobberTransport } from '../src/transport.js';
-import { APPOINTMENTS_HTML, INVOICES_HTML } from './fixtures/pages.js';
+import { APPOINTMENTS_HTML, INVOICES_HTML, invoicesPage } from './fixtures/pages.js';
 
 /**
  * Context-group hints (`_meta.mint`, the mcp-host contract), read off the
@@ -83,6 +84,17 @@ const EXPECTED_BY_INTENT = {
   lookup: ['jobber_list_quotes', 'jobber_list_work_requests', 'jobber_read_page', 'jobber_list_hubs'],
 };
 
+/**
+ * Does a date window change what each canonical read answers? `ranged` reads
+ * take `start`/`end`; a `standing` one answers the same whatever the window.
+ */
+const CANONICAL_DECISIONS = {
+  // Visits are dated; one whose date cannot be read is always listed.
+  jobber_list_appointments: 'ranged',
+  // Invoices carry a due date; what the range leaves out is said in a note.
+  jobber_list_invoices: 'ranged',
+} as const;
+
 describe('_meta.mint on tools/list', () => {
   it('meets the mcp-host hint contract: domain home on every tool but the healthcheck', async () => {
     expectMintHintContract(await served(), { prefix: 'jobber', domain: 'home' });
@@ -94,16 +106,21 @@ describe('_meta.mint on tools/list', () => {
     expect(report.canonical.sort()).toEqual(['jobber_list_appointments', 'jobber_list_invoices']);
   });
 
-  it('the canonical reads name the hub as their subject; the visits read takes a range', async () => {
+  it('records the range decision of every canonical read', async () => {
+    expectCanonicalReadContract(await served(), CANONICAL_DECISIONS);
+  });
+
+  it('the canonical reads name the hub as their subject and take a range', async () => {
     const tools = await served();
     const on = tools.find((t) => t.name === 'jobber_list_appointments')!;
     expect(on._meta!.mint).toMatchObject({ subject: 'hub', when: { start: 'start', end: 'end' } });
     const due = tools.find((t) => t.name === 'jobber_list_invoices')!;
-    expect(due._meta!.mint).toMatchObject({ subject: 'hub' });
-    expect(due._meta!.mint).not.toHaveProperty('when');
+    expect(due._meta!.mint).toMatchObject({ subject: 'hub', when: { start: 'start', end: 'end' } });
     for (const t of [on, due]) expect(t.inputSchema.properties?.view?.enum, t.name).toEqual(['full', 'brief']);
     for (const t of tools.filter((x) => x._meta?.mint?.canonical === undefined)) {
       expect(t.inputSchema.properties ?? {}, t.name).not.toHaveProperty('view');
+      expect(t.inputSchema.properties ?? {}, t.name).not.toHaveProperty('start');
+      expect(t.inputSchema.properties ?? {}, t.name).not.toHaveProperty('end');
     }
   });
 });
@@ -191,4 +208,93 @@ describe("view: 'brief'", () => {
     expect(invoices).toEqual(['-- none']);
   });
 
+});
+
+describe('jobber_list_invoices: a due-date range', () => {
+  const DUE_PAGE = invoicesPage([
+    { section: 'Awaiting Payment', number: '#101', title: 'Mowing', dates: 'Sent Feb 20, 2026 | Due Mar 02, 2026' },
+    { section: 'Awaiting Payment', number: '#102', title: 'Edging', dates: 'Sent Feb 25, 2026 | Due Mar 08, 2026' },
+    { section: 'Awaiting Payment', number: '#103', title: 'Mulch', dates: 'Sent Feb 27, 2026 | Due Mar 09, 2026' },
+    { section: 'Awaiting Payment', number: '#104', title: 'Seeding', dates: 'Sent Feb 28, 2026' },
+    { section: 'Overdue', number: '#099', title: 'Aeration', dates: 'Sent Jan 15, 2026 | Due Mar 01, 2026' },
+    { section: 'Paid', number: '#090', title: 'Leaf removal', dates: 'Sent Jan 02, 2026 | Due Jan 16, 2026' },
+    { section: 'Paid', number: '#100', title: 'Pruning', dates: 'Sent Feb 18, 2026 | Due Mar 04, 2026' },
+    { section: 'Paid', number: '#089', title: 'Gutters', dates: 'Sent Jan 01, 2026' },
+  ]);
+
+  async function call(args: Record<string, unknown>, page = DUE_PAGE): Promise<CallToolResult> {
+    const { h } = await harness(TWO_HUBS, { invoices: page });
+    const result = await h.callTool('jobber_list_invoices', args);
+    await h.close();
+    return result;
+  }
+  const full = (r: CallToolResult) =>
+    JSON.parse(textOf(r)) as {
+      count: number;
+      invoices: { number: string }[];
+      left_out?: string[];
+    };
+
+  it('brief: keeps both inclusive ends, drops the day either side, and says what it left out', async () => {
+    const lines = briefData(await call({ view: 'brief', start: '2026-03-02', end: '2026-03-08' }));
+    expect(lines).toEqual([
+      '-- 1 still owed, due before 2026-03-02, not listed',
+      '-- 1 with no due date, not listed',
+      '#101 Mowing — 2026-03-02 — awaiting payment',
+      '#102 Edging — 2026-03-08 — awaiting payment',
+    ]);
+  });
+
+  it('brief: either end works alone, and an open start leaves nothing earlier to mention', async () => {
+    expect(briefData(await call({ view: 'brief', start: '2026-03-09' }))).toEqual([
+      '-- 3 still owed, due before 2026-03-09, not listed',
+      '-- 1 with no due date, not listed',
+      '#103 Mulch — 2026-03-09 — awaiting payment',
+    ]);
+    expect(briefData(await call({ view: 'brief', end: '2026-03-01' }))).toEqual([
+      '-- 1 with no due date, not listed',
+      '#099 Aeration — 2026-03-01 — overdue',
+    ]);
+  });
+
+  it('brief: an overdue invoice is still mentioned when nothing is due in the range', async () => {
+    const lines = briefData(await call({ view: 'brief', start: '2026-05-01', end: '2026-05-31' }, INVOICES_HTML));
+    expect(lines).toEqual(['-- 1 still owed, due before 2026-05-01, not listed', '-- none']);
+  });
+
+  it('brief: no dates lists every open invoice, undated ones included, with no note', async () => {
+    expect(briefData(await call({ view: 'brief' }, DUE_PAGE))).toEqual([
+      '#101 Mowing — 2026-03-02 — awaiting payment',
+      '#102 Edging — 2026-03-08 — awaiting payment',
+      '#103 Mulch — 2026-03-09 — awaiting payment',
+      '#104 Seeding — no date — awaiting payment',
+      '#099 Aeration — 2026-03-01 — overdue',
+    ]);
+  });
+
+  it('full: filters on the due date, paid invoices included, and lists what it left out', async () => {
+    const data = full(await call({ start: '2026-03-02', end: '2026-03-08' }));
+    expect(data.invoices.map((i) => i.number)).toEqual(['#101', '#102', '#100']);
+    expect(data.count).toBe(3);
+    expect(data.left_out).toEqual([
+      '1 still owed, due before 2026-03-02, not listed',
+      '2 with no due date, not listed',
+    ]);
+  });
+
+  it('full: an empty range is an empty list, and never blames the hub link or the layout', async () => {
+    const data = full(await call({ start: '2025-01-01', end: '2025-01-31' }, INVOICES_HTML));
+    expect(data).toMatchObject({ count: 0, invoices: [], left_out: [] });
+    expect(JSON.stringify(data)).not.toMatch(/revoked|layout/);
+  });
+
+  it('full: no dates is every invoice in the same shape as before', async () => {
+    const data = full(await call({}));
+    expect(data.count).toBe(8);
+    expect(data).not.toHaveProperty('left_out');
+  });
+
+  it('refuses a date that is not YYYY-MM-DD', async () => {
+    expect((await call({ start: 'tomorrow' })).isError).toBe(true);
+  });
 });

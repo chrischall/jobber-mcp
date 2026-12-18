@@ -48,3 +48,17 @@ ${REFERRAL_ISLAND}
   </a>
 </div>
 </body></html>`;
+
+/** An invoices page built from rows, one `<h3>` section heading per card. */
+export function invoicesPage(
+  rows: readonly { section: string; number: string; title: string; dates: string }[],
+): string {
+  const cards = rows.map(
+    (r, i) => `<h3>${r.section}</h3>
+<a class="card-content card-content--link u-block" href="/client_hubs/UUID/invoices/${i + 1}">
+  <h4 class="card-headerTitle">${r.title}</h4><div class="card-headerActions">${r.number}</div>
+  <div class="columns">${r.dates}</div>
+</a>`,
+  );
+  return `<!doctype html><html><body>${cards.join('\n')}</body></html>`;
+}

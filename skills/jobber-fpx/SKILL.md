@@ -166,7 +166,8 @@ Jobber Client Hub is a member of the **home** group (mcp-host context groups): 6
 That is the jobber-mcp server, not this skill. The group's intent tools call its
 canonical reads for you, per hub: **what's on** over the asked range
 (`start`/`end`) and **what's due** (the invoices still owed: every section but
-Paid), both in `view: 'brief'`
+Paid) by due date over the same range, with a note counting any owed from
+before it and any with no due date, both in `view: 'brief'`
 (`Visit 9:00am at <address> — 2026-06-28 — upcoming`). **Subjects** are the
 configured hub labels (`JOBBER_HUB_LABEL` / `JOBBER_HUBS`), one per provider;
 hub ids are never published.

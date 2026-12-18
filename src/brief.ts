@@ -6,7 +6,7 @@
  * is mcp-utils' `briefLine`; this module only knows how the hub writes dates
  * and which slots a visit or an invoice fills.
  */
-import { briefLine } from '@chrischall/mcp-utils';
+import { briefLine, inBriefWindow } from '@chrischall/mcp-utils';
 import type { Appointment, CardRecord } from './parse.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -32,6 +32,34 @@ export function invoiceDue(record: CardRecord): string | null {
 /** Invoices still owed: every list section except `Paid`. */
 export function isOpenInvoice(record: CardRecord): boolean {
   return !/^paid$/i.test(record.section?.trim() ?? '');
+}
+
+/**
+ * The records due inside the inclusive `YYYY-MM-DD` range, judged on the same
+ * due date the brief line prints, plus one sentence per kind of record the
+ * range hides that a person asking "what's due" would still want to hear of:
+ * an invoice owed from before the range (the overdue ones), and any record
+ * whose due date cannot be read. With no range, every record and no sentence.
+ */
+export function dueInRange(
+  records: CardRecord[],
+  start?: string,
+  end?: string,
+): { records: CardRecord[]; leftOut: string[] } {
+  const kept = records.filter((r) => inBriefWindow(invoiceDue(r), start, end));
+  const out = records.filter((r) => !kept.includes(r));
+  const undated = out.filter((r) => invoiceDue(r) === null).length;
+  const earlier = out.filter((r) => {
+    const due = invoiceDue(r);
+    return due !== null && start !== undefined && due < start && isOpenInvoice(r);
+  }).length;
+  return {
+    records: kept,
+    leftOut: [
+      ...(earlier > 0 ? [`${earlier} still owed, due before ${start}, not listed`] : []),
+      ...(undated > 0 ? [`${undated} with no due date, not listed`] : []),
+    ],
+  };
 }
 
 /**
