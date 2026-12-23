@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/chrischall/jobber-mcp/compare/v1.2.0...v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#134](https://github.com/chrischall/jobber-mcp/issues/134)) ([7e81a0c](https://github.com/chrischall/jobber-mcp/commit/7e81a0c73604f37b70ba9094482d6155289eb032))
+* **deps:** bump the MCP SDK to 2.6.0 ([#136](https://github.com/chrischall/jobber-mcp/issues/136)) ([219b16b](https://github.com/chrischall/jobber-mcp/commit/219b16b41184c1b9528e250f19b4a0fe862f6ef2))
+
 ## [1.2.0](https://github.com/chrischall/jobber-mcp/compare/v1.1.1...v1.2.0) (2026-12-18)
 
 
