@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.2](https://github.com/chrischall/jobber-mcp/compare/v1.2.1...v1.2.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 and fetchproxy to 3.10.1 ([#140](https://github.com/chrischall/jobber-mcp/issues/140)) ([2d6fb56](https://github.com/chrischall/jobber-mcp/commit/2d6fb56d28244a64c7187f2f176bd0973df8a3ba))
+* **deps:** bump @fetchproxy/server from 3.9.0 to 3.10.0 in the production-dependencies group ([#138](https://github.com/chrischall/jobber-mcp/issues/138)) ([458b90d](https://github.com/chrischall/jobber-mcp/commit/458b90d6136eaac3a3dbddd5c7e5cc9cd1e3c8d0))
+
 ## [1.2.1](https://github.com/chrischall/jobber-mcp/compare/v1.2.0...v1.2.1) (2026-12-23)
 
 
